@@ -1,0 +1,653 @@
+openapi: 3.0.1
+info:
+  title: Activity Enrolment APIs
+  description: |-
+    These APIs enrol users into and unenrol users from an activity batch, and list enrolments.
+    - Enrolments are stored in the `user_enrolments` table of the `sb_collection_tracking` keyspace. The `enrollments_by_batch` materialized view is used to list the users of a batch.
+    - For activity types listed in `primary_activity_types` (default: `Competency Framework`) a batch event is pushed to the Kafka topic `kafka_activity_batch_topic` after a successful enrol or unenrol.
+    - [TestCases](https://app.getpostman.com/run-collection/cc8fab00d29cd77562ff)
+  version: "1.0"
+servers:
+- url: https://staging.open-sunbird.org/api
+tags:
+- name: Activity Enrolment APIs
+  description: Enrol, unenrol and list activity enrolments
+paths:
+  /v1/activity/enroll:
+    post:
+      tags:
+      - Activity Enrolment APIs
+      summary: Enrol users into an activity batch
+      description: |-
+        Enrols one or more users into a batch of an activity.
+          - `activityId`, `activityType`, `batchId` and `userIds` are mandatory
+          - `userIds` must be a non-empty list of non-empty strings
+          - Users who are already actively enrolled are skipped and returned in `alreadyEnrolledUsers`
+          - Backend route: /v1/activity/enroll
+      operationId: ActivityEnrol
+      parameters:
+      - name: x-authenticated-user-token
+        in: header
+        description: The access token of the registered user sending the given API request. This is an alphanumeric string.
+        required: true
+        schema:
+          type: string
+      - name: Authorization
+        in: header
+        description: To make use of the API, you require authorization. Raise a request to the administrator for the use of the API. You will receive the authorization key. Specify the key received here.
+        required: true
+        schema:
+          type: string
+      requestBody:
+        description: ''
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/activityenrolmentapiEnrollRequest'
+            example:
+              request:
+                activityId: '{{activity-id}}'
+                activityType: Competency Framework
+                batchId: '{{batch-id}}'
+                userIds:
+                - '{{user-id-1}}'
+                - '{{user-id-2}}'
+        required: true
+      responses:
+        200:
+          description: 'SUCCESS. The "Activity Enrol" operation was successful!'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/activityenrolmentapiEnrolResponse'
+              example:
+                id: api.v1.activity.enroll
+                ver: v1
+                ts: 2026-11-12 10:20:00:000+0000
+                params:
+                  resmsgid:
+                  msgid: 7c1e2d3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f
+                  err:
+                  status: success
+                  errmsg:
+                responseCode: OK
+                result:
+                  response: SUCCESS
+                  activityId: '{{activity-id}}'
+                  batchId: '{{batch-id}}'
+                  alreadyEnrolledUsers:
+                  - '{{user-id-2}}'
+        400:
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/activityenrolmentapiErrorResponse'
+              example:
+                id: api.v1.activity.enroll
+                ver: v1
+                ts: 2026-11-12 10:20:00:000+0000
+                params:
+                  resmsgid:
+                  msgid:
+                  err: MANDATORY_PARAMETER_MISSING
+                  status: MANDATORY_PARAMETER_MISSING
+                  errmsg: Mandatory parameter userIds is missing
+                responseCode: CLIENT_ERROR
+                result: {}
+        500:
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/activityenrolmentapiErrorResponse'
+              example:
+                id: api.v1.activity.enroll
+                ver: v1
+                ts: 2026-11-12 10:20:00:000+0000
+                params:
+                  resmsgid:
+                  msgid:
+                  err: INTERNAL_ERROR
+                  status: SERVER_ERROR
+                  errmsg: Process failed,please try again later.
+                responseCode: SERVER_ERROR
+                result: {}
+      deprecated: false
+      security:
+      - bearer: []
+  /private/v1/activity/enroll:
+    post:
+      tags:
+      - Activity Enrolment APIs
+      summary: Enrol users into an activity batch (private)
+      description: |-
+        Same request and response as `/v1/activity/enroll`, for internal callers that do not send a user token.
+          - Backend route: /private/v1/activity/enroll
+      operationId: ActivityPrivateEnrol
+      parameters:
+      - name: Authorization
+        in: header
+        description: To make use of the API, you require authorization. Raise a request to the administrator for the use of the API. You will receive the authorization key. Specify the key received here.
+        required: true
+        schema:
+          type: string
+      requestBody:
+        description: ''
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/activityenrolmentapiEnrollRequest'
+            example:
+              request:
+                activityId: '{{activity-id}}'
+                activityType: Competency Framework
+                batchId: '{{batch-id}}'
+                userIds:
+                - '{{user-id-1}}'
+        required: true
+      responses:
+        200:
+          description: 'SUCCESS. The "Activity Private Enrol" operation was successful!'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/activityenrolmentapiEnrolResponse'
+              example:
+                id: api.v1.activity.enroll
+                ver: v1
+                ts: 2026-11-12 10:20:00:000+0000
+                params:
+                  resmsgid:
+                  msgid: 7c1e2d3f-4a5b-4c6d-8e7f-9a0b1c2d3e50
+                  err:
+                  status: success
+                  errmsg:
+                responseCode: OK
+                result:
+                  response: SUCCESS
+                  activityId: '{{activity-id}}'
+                  batchId: '{{batch-id}}'
+        400:
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/activityenrolmentapiErrorResponse'
+              example:
+                id: api.v1.activity.enroll
+                ver: v1
+                ts: 2026-11-12 10:20:00:000+0000
+                params:
+                  resmsgid:
+                  msgid:
+                  err: INVALID_REQUEST_PARAMETER
+                  status: INVALID_REQUEST_PARAMETER
+                  errmsg: ActivityType 'Competency Framework' does not match the content's primaryCategory 'Competency Level' for activityId '{{activity-id}}'
+                responseCode: CLIENT_ERROR
+                result: {}
+      deprecated: false
+      security:
+      - bearer: []
+  /v1/activity/unenroll:
+    post:
+      tags:
+      - Activity Enrolment APIs
+      summary: Unenrol users from an activity batch
+      description: |-
+        Unenrols one or more users from a batch of an activity.
+          - `activityId`, `activityType`, `batchId` and `userIds` are mandatory
+          - Users who are not actively enrolled are returned in `notEnrolledUsers`
+          - Backend route: /v1/activity/unenroll
+      operationId: ActivityUnenrol
+      parameters:
+      - name: x-authenticated-user-token
+        in: header
+        description: The access token of the registered user sending the given API request. This is an alphanumeric string.
+        required: true
+        schema:
+          type: string
+      - name: Authorization
+        in: header
+        description: To make use of the API, you require authorization. Raise a request to the administrator for the use of the API. You will receive the authorization key. Specify the key received here.
+        required: true
+        schema:
+          type: string
+      requestBody:
+        description: ''
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/activityenrolmentapiEnrollRequest'
+            example:
+              request:
+                activityId: '{{activity-id}}'
+                activityType: Competency Framework
+                batchId: '{{batch-id}}'
+                userIds:
+                - '{{user-id-1}}'
+        required: true
+      responses:
+        200:
+          description: 'SUCCESS. The "Activity Unenrol" operation was successful!'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/activityenrolmentapiUnenrolResponse'
+              example:
+                id: api.v1.activity.unenroll
+                ver: v1
+                ts: 2026-11-12 10:25:00:000+0000
+                params:
+                  resmsgid:
+                  msgid: 3e4f5a6b-7c8d-4e9f-a0b1-c2d3e4f5a6b7
+                  err:
+                  status: success
+                  errmsg:
+                responseCode: OK
+                result:
+                  response: SUCCESS
+                  activityId: '{{activity-id}}'
+                  batchId: '{{batch-id}}'
+                  unenrolledUsers:
+                  - '{{user-id-1}}'
+        400:
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/activityenrolmentapiErrorResponse'
+              example:
+                id: api.v1.activity.unenroll
+                ver: v1
+                ts: 2026-11-12 10:25:00:000+0000
+                params:
+                  resmsgid:
+                  msgid:
+                  err: MANDATORY_PARAMETER_MISSING
+                  status: MANDATORY_PARAMETER_MISSING
+                  errmsg: Mandatory parameter batchId is missing
+                responseCode: CLIENT_ERROR
+                result: {}
+      deprecated: false
+      security:
+      - bearer: []
+  /v1/user/activity/enrollment/list:
+    post:
+      tags:
+      - Activity Enrolment APIs
+      summary: List the activity enrolments of the logged-in user
+      description: |-
+        Returns all activity enrolments (active and inactive) of the user identified by the `x-authenticated-user-token` header.
+          - The request body can be empty
+          - Backend route: /v1/user/activity/enrollment/list
+      operationId: ActivityUserEnrolmentList
+      parameters:
+      - name: x-authenticated-user-token
+        in: header
+        description: The access token of the registered user sending the given API request. This is an alphanumeric string.
+        required: true
+        schema:
+          type: string
+      - name: Authorization
+        in: header
+        description: To make use of the API, you require authorization. Raise a request to the administrator for the use of the API. You will receive the authorization key. Specify the key received here.
+        required: true
+        schema:
+          type: string
+      requestBody:
+        description: ''
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/activityenrolmentapiEmptyRequest'
+            example:
+              request: {}
+        required: false
+      responses:
+        200:
+          description: 'SUCCESS. The "User Activity Enrolment List" operation was successful!'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/activityenrolmentapiUserEnrolmentListResponse'
+              example:
+                id: api.v1.user.activity.enrollment.list
+                ver: v1
+                ts: 2026-11-12 10:30:00:000+0000
+                params:
+                  resmsgid:
+                  msgid: 4f5a6b7c-8d9e-4f0a-b1c2-d3e4f5a6b7c8
+                  err:
+                  status: success
+                  errmsg:
+                responseCode: OK
+                result:
+                  userId: '{{user-id-1}}'
+                  count: 1
+                  enrollments:
+                  - userid: '{{user-id-1}}'
+                    activityid: '{{activity-id}}'
+                    activitytype: Competency Framework
+                    batchid: '{{batch-id}}'
+                    active: true
+                    progress: 0
+                    status: 0
+        400:
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/activityenrolmentapiErrorResponse'
+              example:
+                id: api.v1.user.activity.enrollment.list
+                ver: v1
+                ts: 2026-11-12 10:30:00:000+0000
+                params:
+                  resmsgid:
+                  msgid:
+                  err: MANDATORY_PARAMETER_MISSING
+                  status: MANDATORY_PARAMETER_MISSING
+                  errmsg: Mandatory parameter requestedBy is missing
+                responseCode: CLIENT_ERROR
+                result: {}
+      deprecated: false
+      security:
+      - bearer: []
+  /v1/activity/enrollment/list:
+    post:
+      tags:
+      - Activity Enrolment APIs
+      summary: List the users enrolled in an activity batch
+      description: |-
+        Returns the enrolments of a batch. Reads from the `enrollments_by_batch` materialized view.
+          - `activityId`, `activityType` and `batchId` are mandatory
+          - `activeOnly` is optional and defaults to `true`
+          - Backend route: /v1/activity/enrollment/list
+      operationId: ActivityEnrolmentList
+      parameters:
+      - name: x-authenticated-user-token
+        in: header
+        description: The access token of the registered user sending the given API request. This is an alphanumeric string.
+        required: true
+        schema:
+          type: string
+      - name: Authorization
+        in: header
+        description: To make use of the API, you require authorization. Raise a request to the administrator for the use of the API. You will receive the authorization key. Specify the key received here.
+        required: true
+        schema:
+          type: string
+      requestBody:
+        description: ''
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/activityenrolmentapiListEnrolmentRequest'
+            example:
+              request:
+                activityId: '{{activity-id}}'
+                activityType: Competency Framework
+                batchId: '{{batch-id}}'
+                activeOnly: true
+        required: true
+      responses:
+        200:
+          description: 'SUCCESS. The "Activity Enrolment List" operation was successful!'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/activityenrolmentapiActivityEnrolmentListResponse'
+              example:
+                id: api.v1.activity.enrollment.list
+                ver: v1
+                ts: 2026-11-12 10:35:00:000+0000
+                params:
+                  resmsgid:
+                  msgid: 5a6b7c8d-9e0f-4a1b-8c2d-3e4f5a6b7c8d
+                  err:
+                  status: success
+                  errmsg:
+                responseCode: OK
+                result:
+                  enrollments:
+                  - userid: '{{user-id-1}}'
+                    activityid: '{{activity-id}}'
+                    activitytype: Competency Framework
+                    batchid: '{{batch-id}}'
+                    active: true
+                  count: 1
+                  activityId: '{{activity-id}}'
+                  activityType: Competency Framework
+                  batchId: '{{batch-id}}'
+                  activeOnly: true
+        400:
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/activityenrolmentapiErrorResponse'
+              example:
+                id: api.v1.activity.enrollment.list
+                ver: v1
+                ts: 2026-11-12 10:35:00:000+0000
+                params:
+                  resmsgid:
+                  msgid:
+                  err: MANDATORY_PARAMETER_MISSING
+                  status: MANDATORY_PARAMETER_MISSING
+                  errmsg: Mandatory parameter batchId is missing
+                responseCode: CLIENT_ERROR
+                result: {}
+      deprecated: false
+      security:
+      - bearer: []
+components:
+  schemas:
+    activityenrolmentapiEnrollRequest:
+      title: Activity Enrol Request
+      required:
+      - request
+      type: object
+      properties:
+        request:
+          type: object
+          required:
+          - activityId
+          - activityType
+          - batchId
+          - userIds
+          properties:
+            activityId:
+              type: string
+              description: Identifier of the activity
+            activityType:
+              type: string
+              description: Type of the activity, for example Competency Framework
+            batchId:
+              type: string
+              description: Identifier of the batch
+            userIds:
+              type: array
+              description: Users to enrol or unenrol. Must be a non-empty list of non-empty strings.
+              items:
+                type: string
+    activityenrolmentapiEmptyRequest:
+      title: Empty Request
+      type: object
+      properties:
+        request:
+          type: object
+    activityenrolmentapiListEnrolmentRequest:
+      title: List Activity Enrolment Request
+      required:
+      - request
+      type: object
+      properties:
+        request:
+          type: object
+          required:
+          - activityId
+          - activityType
+          - batchId
+          properties:
+            activityId:
+              type: string
+            activityType:
+              type: string
+            batchId:
+              type: string
+            activeOnly:
+              type: boolean
+              default: true
+              description: When true, only actively enrolled users are returned
+    activityenrolmentapiEnrolResponse:
+      title: Activity Enrol Response
+      type: object
+      properties:
+        id:
+          type: string
+        ver:
+          type: string
+        ts:
+          type: string
+        params:
+          type: object
+        responseCode:
+          type: string
+        result:
+          type: object
+          properties:
+            response:
+              type: string
+              example: SUCCESS
+            activityId:
+              type: string
+            batchId:
+              type: string
+            alreadyEnrolledUsers:
+              type: array
+              description: Users who were already actively enrolled and were skipped
+              items:
+                type: string
+    activityenrolmentapiUnenrolResponse:
+      title: Activity Unenrol Response
+      type: object
+      properties:
+        id:
+          type: string
+        ver:
+          type: string
+        ts:
+          type: string
+        params:
+          type: object
+        responseCode:
+          type: string
+        result:
+          type: object
+          properties:
+            response:
+              type: string
+              example: SUCCESS
+            activityId:
+              type: string
+            batchId:
+              type: string
+            unenrolledUsers:
+              type: array
+              items:
+                type: string
+            notEnrolledUsers:
+              type: array
+              description: Users who were not actively enrolled and were skipped
+              items:
+                type: string
+    activityenrolmentapiUserEnrolmentListResponse:
+      title: User Activity Enrolment List Response
+      type: object
+      properties:
+        id:
+          type: string
+        ver:
+          type: string
+        ts:
+          type: string
+        params:
+          type: object
+        responseCode:
+          type: string
+        result:
+          type: object
+          properties:
+            userId:
+              type: string
+            count:
+              type: integer
+            enrollments:
+              type: array
+              items:
+                type: object
+    activityenrolmentapiActivityEnrolmentListResponse:
+      title: Activity Enrolment List Response
+      type: object
+      properties:
+        id:
+          type: string
+        ver:
+          type: string
+        ts:
+          type: string
+        params:
+          type: object
+        responseCode:
+          type: string
+        result:
+          type: object
+          properties:
+            enrollments:
+              type: array
+              items:
+                type: object
+            count:
+              type: integer
+            activityId:
+              type: string
+            activityType:
+              type: string
+            batchId:
+              type: string
+            activeOnly:
+              type: boolean
+    activityenrolmentapiErrorResponse:
+      title: Activity Enrolment Error Response
+      type: object
+      properties:
+        id:
+          type: string
+        ver:
+          type: string
+        ts:
+          type: string
+        params:
+          type: object
+          properties:
+            resmsgid:
+              type: string
+            msgid:
+              type: string
+            err:
+              type: string
+            status:
+              type: string
+            errmsg:
+              type: string
+        responseCode:
+          type: string
+        result:
+          type: object
+  securitySchemes:
+    bearer:
+      type: apiKey
+      name: Authorization
+      in: header

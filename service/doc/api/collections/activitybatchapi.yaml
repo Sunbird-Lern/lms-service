@@ -1,0 +1,583 @@
+openapi: 3.0.1
+info:
+  title: Activity Batch APIs
+  description: |-
+    These APIs create, update and list batches for generic activities such as Competency Framework (CF) and Competency Level (CL).
+    - The batch is stored in the `batches` table of the `sb_collection_tracking` keyspace and indexed in the `activity-batch` Elasticsearch index.
+    - Table definitions for `batches`, `user_enrolments` and the `enrollments_by_batch` view are in `course-mw/course-actors-common/src/main/resources/cassandra.cql`.
+    - For activity types listed in `primary_activity_types` (default: `Competency Framework`) the activityId is validated against the collection service and a batch event is pushed to the Kafka topic `kafka_activity_batch_topic`.
+    - [TestCases](https://app.getpostman.com/run-collection/cc8fab00d29cd77562ff)
+  version: "1.0"
+servers:
+- url: https://staging.open-sunbird.org/api
+tags:
+- name: Activity Batch APIs
+  description: Create, update and list activity batches
+paths:
+  /v1/batch/create:
+    post:
+      tags:
+      - Activity Batch APIs
+      summary: Create an activity batch
+      description: |-
+        Creates a batch for an activity. A new batchId is generated.
+          - All fields marked with an * are mandatory and cannot be null or empty
+          - `enrollmentType` must be `open` or `invite-only`
+          - `startDate` must be today or a future date (format `yyyy-MM-dd`)
+          - `endDate` must be after `startDate`, and `enrollmentEndDate` must be between `startDate` and `endDate`
+          - `createdFor` must be a list of valid organisation IDs
+          - Backend route: /v1/batch/create
+      operationId: ActivityBatchCreate
+      parameters:
+      - name: x-authenticated-user-token
+        in: header
+        description: The access token of the registered user sending the given API request. This is an alphanumeric string.
+        required: true
+        schema:
+          type: string
+      - name: Authorization
+        in: header
+        description: To make use of the API, you require authorization. Raise a request to the administrator for the use of the API. You will receive the authorization key. Specify the key received here.
+        required: true
+        schema:
+          type: string
+      requestBody:
+        description: ''
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/activitybatchapiCreateRequest'
+            example:
+              request:
+                activityId: '{{activity-id}}'
+                activityType: Competency Framework
+                name: CF batch Jan 2027
+                description: Batch for the Competency Framework activity
+                enrollmentType: open
+                startDate: '2027-01-10'
+                enrollmentEndDate: '2027-01-20'
+                endDate: '2027-02-10'
+                createdFor:
+                - '{{org-id}}'
+        required: true
+      responses:
+        200:
+          description: 'SUCCESS. The "Activity Batch Create" operation was successful!'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/activitybatchapiBatchCreateResponse'
+              example:
+                id: api.v1.batch.create
+                ver: v1
+                ts: 2026-11-12 10:00:00:000+0000
+                params:
+                  resmsgid:
+                  msgid: 2d6f7a1e-7d2b-4b8e-9d3a-6c1f2a9b0e11
+                  err:
+                  status: success
+                  errmsg:
+                responseCode: OK
+                result:
+                  response: SUCCESS
+                  batchId: '{{batch-id}}'
+        400:
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/activitybatchapiErrorResponse'
+              example:
+                id: api.v1.batch.create
+                ver: v1
+                ts: 2026-11-12 10:00:00:000+0000
+                params:
+                  resmsgid:
+                  msgid: 2d6f7a1e-7d2b-4b8e-9d3a-6c1f2a9b0e12
+                  err: MANDATORY_PARAMETER_MISSING
+                  status: MANDATORY_PARAMETER_MISSING
+                  errmsg: Mandatory parameter activityId is missing
+                responseCode: CLIENT_ERROR
+                result: {}
+        500:
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/activitybatchapiErrorResponse'
+              example:
+                id: api.v1.batch.create
+                ver: v1
+                ts: 2026-11-12 10:00:00:000+0000
+                params:
+                  resmsgid:
+                  msgid:
+                  err: INTERNAL_ERROR
+                  status: SERVER_ERROR
+                  errmsg: Process failed,please try again later.
+                responseCode: SERVER_ERROR
+                result: {}
+      deprecated: false
+      security:
+      - bearer: []
+  /private/v1/batch/create:
+    post:
+      tags:
+      - Activity Batch APIs
+      summary: Create an activity batch (private)
+      description: |-
+        Same as `/v1/batch/create`, but the caller supplies `batchId` in the request and that value is used as the batch identifier.
+          - Backend route: /private/v1/batch/create
+      operationId: ActivityBatchPrivateCreate
+      parameters:
+      - name: Authorization
+        in: header
+        description: To make use of the API, you require authorization. Raise a request to the administrator for the use of the API. You will receive the authorization key. Specify the key received here.
+        required: true
+        schema:
+          type: string
+      requestBody:
+        description: ''
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/activitybatchapiCreateRequest'
+            example:
+              request:
+                batchId: '{{batch-id}}'
+                activityId: '{{activity-id}}'
+                activityType: Competency Framework
+                name: CF batch Jan 2027
+                enrollmentType: open
+                startDate: '2027-01-10'
+                endDate: '2027-02-10'
+                createdFor:
+                - '{{org-id}}'
+        required: true
+      responses:
+        200:
+          description: 'SUCCESS. The "Activity Batch Private Create" operation was successful!'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/activitybatchapiBatchCreateResponse'
+              example:
+                id: api.v1.batch.create
+                ver: v1
+                ts: 2026-11-12 10:00:00:000+0000
+                params:
+                  resmsgid:
+                  msgid: 2d6f7a1e-7d2b-4b8e-9d3a-6c1f2a9b0e13
+                  err:
+                  status: success
+                  errmsg:
+                responseCode: OK
+                result:
+                  response: SUCCESS
+                  batchId: '{{batch-id}}'
+        400:
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/activitybatchapiErrorResponse'
+              example:
+                id: api.v1.batch.create
+                ver: v1
+                ts: 2026-11-12 10:00:00:000+0000
+                params:
+                  resmsgid:
+                  msgid:
+                  err: INVALID_ORG_ID
+                  status: INVALID_ORG_ID
+                  errmsg: Invalid org id
+                responseCode: CLIENT_ERROR
+                result: {}
+      deprecated: false
+      security:
+      - bearer: []
+  /v1/batch/update:
+    patch:
+      tags:
+      - Activity Batch APIs
+      summary: Update an activity batch
+      description: |-
+        Updates an existing activity batch. Only the creator of the batch can update it when auth is enabled.
+          - `batchId`, `activityId`, `activityType` and `name` are mandatory
+          - `status` is optional and must be a valid progress status (0 = not started, 1 = started, 2 = completed)
+          - Dates follow the same rules as create
+          - Backend route: /v1/batch/update
+      operationId: ActivityBatchUpdate
+      parameters:
+      - name: x-authenticated-user-token
+        in: header
+        description: The access token of the registered user sending the given API request. This is an alphanumeric string.
+        required: true
+        schema:
+          type: string
+      - name: Authorization
+        in: header
+        description: To make use of the API, you require authorization. Raise a request to the administrator for the use of the API. You will receive the authorization key. Specify the key received here.
+        required: true
+        schema:
+          type: string
+      requestBody:
+        description: ''
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/activitybatchapiUpdateRequest'
+            example:
+              request:
+                batchId: '{{batch-id}}'
+                activityId: '{{activity-id}}'
+                activityType: Competency Framework
+                name: CF batch Jan 2027 (updated)
+                enrollmentType: open
+                endDate: '2027-02-15'
+                status: 1
+        required: true
+      responses:
+        200:
+          description: 'SUCCESS. The "Activity Batch Update" operation was successful!'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/activitybatchapiBatchCreateResponse'
+              example:
+                id: api.v1.batch.update
+                ver: v1
+                ts: 2026-11-12 10:05:00:000+0000
+                params:
+                  resmsgid:
+                  msgid: 5b0c1d2e-3f4a-4b5c-8d6e-7f8091a2b3c4
+                  err:
+                  status: success
+                  errmsg:
+                responseCode: OK
+                result:
+                  response: SUCCESS
+                  batchId: '{{batch-id}}'
+        400:
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/activitybatchapiErrorResponse'
+              example:
+                id: api.v1.batch.update
+                ver: v1
+                ts: 2026-11-12 10:05:00:000+0000
+                params:
+                  resmsgid:
+                  msgid:
+                  err: INVALID_PROGRESS_STATUS
+                  status: INVALID_PROGRESS_STATUS
+                  errmsg: Invalid progress status
+                responseCode: CLIENT_ERROR
+                result: {}
+        500:
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/activitybatchapiErrorResponse'
+              example:
+                id: api.v1.batch.update
+                ver: v1
+                ts: 2026-11-12 10:05:00:000+0000
+                params:
+                  resmsgid:
+                  msgid:
+                  err: INTERNAL_ERROR
+                  status: SERVER_ERROR
+                  errmsg: Process failed,please try again later.
+                responseCode: SERVER_ERROR
+                result: {}
+      deprecated: false
+      security:
+      - bearer: []
+  /v1/batch/list/{activityId}:
+    get:
+      tags:
+      - Activity Batch APIs
+      summary: List batches of an activity
+      description: |-
+        Returns all batches created for the given activity.
+          - Backend route: /v1/batch/list/:activityId
+          - The private route `/private/v1/batch/list/{activityId}` returns the same response.
+      operationId: ActivityBatchList
+      parameters:
+      - name: activityId
+        in: path
+        description: Identifier of the activity
+        required: true
+        schema:
+          type: string
+          example: '{{activity-id}}'
+      - name: x-authenticated-user-token
+        in: header
+        description: The access token of the registered user sending the given API request. This is an alphanumeric string.
+        required: true
+        schema:
+          type: string
+      - name: Authorization
+        in: header
+        description: To make use of the API, you require authorization. Raise a request to the administrator for the use of the API. You will receive the authorization key. Specify the key received here.
+        required: true
+        schema:
+          type: string
+      responses:
+        200:
+          description: 'SUCCESS. The "Activity Batch List" operation was successful!'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/activitybatchapiBatchListResponse'
+              example:
+                id: api.v1.batch.list
+                ver: v1
+                ts: 2026-11-12 10:10:00:000+0000
+                params:
+                  resmsgid:
+                  msgid: 9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d
+                  err:
+                  status: success
+                  errmsg:
+                responseCode: OK
+                result:
+                  response:
+                  - activityId: '{{activity-id}}'
+                    batchId: '{{batch-id}}'
+                    activityType: Competency Framework
+                    name: CF batch Jan 2027
+                    enrollmentType: open
+                    startDate: '2027-01-10'
+                    endDate: '2027-02-10'
+                    status: 0
+                    createdFor:
+                    - '{{org-id}}'
+        500:
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/activitybatchapiErrorResponse'
+              example:
+                id: api.v1.batch.list
+                ver: v1
+                ts: 2026-11-12 10:10:00:000+0000
+                params:
+                  resmsgid:
+                  msgid:
+                  err: INTERNAL_ERROR
+                  status: SERVER_ERROR
+                  errmsg: Process failed,please try again later.
+                responseCode: SERVER_ERROR
+                result: {}
+      deprecated: false
+      security:
+      - bearer: []
+components:
+  schemas:
+    activitybatchapiCreateRequest:
+      title: Create Activity Batch Request
+      required:
+      - request
+      type: object
+      properties:
+        request:
+          $ref: '#/components/schemas/activitybatchapiCreateRequestBody'
+    activitybatchapiCreateRequestBody:
+      title: Create Activity Batch Request Body
+      required:
+      - activityId
+      - activityType
+      - name
+      - enrollmentType
+      - startDate
+      type: object
+      properties:
+        batchId:
+          type: string
+          description: Batch identifier. Used only by `/private/v1/batch/create`.
+        activityId:
+          type: string
+          description: Identifier of the activity the batch belongs to
+        activityType:
+          type: string
+          description: Type of the activity, for example Competency Framework
+        name:
+          type: string
+          description: Name of the batch
+        description:
+          type: string
+          description: Description of the batch
+        enrollmentType:
+          type: string
+          enum:
+          - open
+          - invite-only
+        startDate:
+          type: string
+          description: Batch start date in yyyy-MM-dd format
+        enrollmentEndDate:
+          type: string
+          description: Last date for enrolment in yyyy-MM-dd format
+        endDate:
+          type: string
+          description: Batch end date in yyyy-MM-dd format
+        createdFor:
+          type: array
+          description: Organisation IDs the batch is created for
+          items:
+            type: string
+    activitybatchapiUpdateRequest:
+      title: Update Activity Batch Request
+      required:
+      - request
+      type: object
+      properties:
+        request:
+          $ref: '#/components/schemas/activitybatchapiUpdateRequestBody'
+    activitybatchapiUpdateRequestBody:
+      title: Update Activity Batch Request Body
+      required:
+      - batchId
+      - activityId
+      - activityType
+      - name
+      type: object
+      properties:
+        batchId:
+          type: string
+          description: Identifier of the batch to update
+        activityId:
+          type: string
+          description: Identifier of the activity the batch belongs to
+        activityType:
+          type: string
+          description: Type of the activity
+        name:
+          type: string
+          description: Name of the batch
+        description:
+          type: string
+        enrollmentType:
+          type: string
+          enum:
+          - open
+          - invite-only
+        startDate:
+          type: string
+          description: Batch start date in yyyy-MM-dd format
+        enrollmentEndDate:
+          type: string
+          description: Last date for enrolment in yyyy-MM-dd format
+        endDate:
+          type: string
+          description: Batch end date in yyyy-MM-dd format
+        status:
+          type: integer
+          description: Progress status of the batch (0 not started, 1 started, 2 completed)
+        createdFor:
+          type: array
+          items:
+            type: string
+    activitybatchapiBatchCreateResponse:
+      title: Activity Batch Create Response
+      type: object
+      properties:
+        id:
+          type: string
+        ver:
+          type: string
+        ts:
+          type: string
+        params:
+          type: object
+        responseCode:
+          type: string
+        result:
+          type: object
+          properties:
+            response:
+              type: string
+              example: SUCCESS
+            batchId:
+              type: string
+              description: Identifier of the created or updated batch
+    activitybatchapiBatchListResponse:
+      title: Activity Batch List Response
+      type: object
+      properties:
+        id:
+          type: string
+        ver:
+          type: string
+        ts:
+          type: string
+        params:
+          type: object
+        responseCode:
+          type: string
+        result:
+          type: object
+          properties:
+            response:
+              type: array
+              items:
+                type: object
+                properties:
+                  activityId:
+                    type: string
+                  batchId:
+                    type: string
+                  activityType:
+                    type: string
+                  name:
+                    type: string
+                  enrollmentType:
+                    type: string
+                  startDate:
+                    type: string
+                  endDate:
+                    type: string
+                  status:
+                    type: integer
+                  createdFor:
+                    type: array
+                    items:
+                      type: string
+    activitybatchapiErrorResponse:
+      title: Activity Batch Error Response
+      type: object
+      properties:
+        id:
+          type: string
+        ver:
+          type: string
+        ts:
+          type: string
+        params:
+          type: object
+          properties:
+            resmsgid:
+              type: string
+            msgid:
+              type: string
+            err:
+              type: string
+            status:
+              type: string
+            errmsg:
+              type: string
+        responseCode:
+          type: string
+        result:
+          type: object
+  securitySchemes:
+    bearer:
+      type: apiKey
+      name: Authorization
+      in: header

@@ -560,3 +560,54 @@ ALTER TABLE sunbird.geo_location ADD userCountTTL text;
 // adding new column in client-info to save the channel
 ALTER TABLE sunbird.client_info ADD channel text;
 CREATE INDEX inx_ci_clientchannel ON sunbird.client_info(channel);
+
+
+/*
+Activity (Competency Framework / Competency Level) batches and enrolments.
+Keyspace sb_collection_tracking (config key sb_collection_tracking_keyspace).
+Used by ActivityBatchDaoImpl (batches) and ActivityEnrollmentDaoImpl (user_enrolments, enrollments_by_batch).
+*/
+CREATE KEYSPACE IF NOT EXISTS sb_collection_tracking WITH replication = {'class':'SimpleStrategy','replication_factor':1};
+
+CREATE TABLE IF NOT EXISTS sb_collection_tracking.batches(
+  activityid text,
+  batchid text,
+  activitytype text,
+  name text,
+  description text,
+  createdfor list<text>,
+  startdate timestamp,
+  enddate timestamp,
+  enrollment_enddate timestamp,
+  enrollmenttype text,
+  status int,
+  createdby text,
+  created_date timestamp,
+  updated_date timestamp,
+  cert_templates map<text, text>,
+  PRIMARY KEY (activityid, batchid)
+);
+
+CREATE TABLE IF NOT EXISTS sb_collection_tracking.user_enrolments(
+  userid text,
+  activityid text,
+  activitytype text,
+  batchid text,
+  active boolean,
+  addedby text,
+  completedon timestamp,
+  statusmap map<text, int>,
+  datetime timestamp,
+  enrolled_date timestamp,
+  issued_certificates list<frozen<map<text, text>>>,
+  progress int,
+  status int,
+  PRIMARY KEY (userid, activityid, activitytype, batchid)
+);
+
+CREATE INDEX IF NOT EXISTS inx_ue_batchid ON sb_collection_tracking.user_enrolments (batchid);
+
+CREATE MATERIALIZED VIEW IF NOT EXISTS sb_collection_tracking.enrollments_by_batch AS
+  SELECT * FROM sb_collection_tracking.user_enrolments
+  WHERE activityid IS NOT NULL AND activitytype IS NOT NULL AND batchid IS NOT NULL AND userid IS NOT NULL
+  PRIMARY KEY ((activityid, activitytype, batchid), userid);

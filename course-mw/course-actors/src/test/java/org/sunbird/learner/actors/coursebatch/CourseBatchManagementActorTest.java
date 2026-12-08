@@ -138,6 +138,85 @@ public class CourseBatchManagementActorTest extends SunbirdApplicationActorTest 
     Assert.assertNotNull(response);
   }
 
+  @Test
+  @PrepareForTest({
+    ServiceFactory.class,
+    EsClientFactory.class,
+    UserOrgServiceImpl.class,
+    ContentUtil.class,  InstructionEventGenerator.class, KafkaClient.class
+  })
+  public void createBatchRunsCreateOnlyOnce() throws Exception {
+    // Regression: "createBatch" used to fall through into the private create path and run twice.
+    group =
+        MockerBuilder.getFreshMockerGroup()
+            .withCassandraMock(new CassandraMocker())
+            .withESMock(new ESMocker())
+            .withUserOrgMock(new UserOrgMocker())
+            .andStaticMock(ContentUtil.class);
+    Map<String, Object> courseBatch =
+        CustomObjectBuilder.getCourseBatchBuilder()
+            .generateRandomFields()
+            .build()
+            .get();
+    when(group
+            .getESMockerService()
+            .save(Mockito.any(), Mockito.anyString(), Mockito.anyString(), Mockito.anyMap()))
+        .thenReturn(Futures.successful("randomESID"));
+    when(ContentUtil.searchContent(Mockito.anyString(), Mockito.anyMap()))
+        .thenReturn(CustomObjectBuilder.getRandomCourse().get());
+    when(group
+            .getCassandraMockerService()
+            .insertRecord(Mockito.any(), Mockito.anyString(), Mockito.anyString(), Mockito.anyMap()))
+        .thenReturn(
+            new CustomObjectBuilder.CustomObjectWrapper<Boolean>(true).asCassandraResponse());
+    when(group.getUserOrgMockerService().getOrganisationById(Mockito.anyString()))
+        .thenReturn(CustomObjectBuilder.getRandomOrg().get());
+    PowerMockito.mockStatic(InstructionEventGenerator.class);
+    PowerMockito.mockStatic(KafkaClient.class);
+    PowerMockito.doNothing()
+            .when(InstructionEventGenerator.class,
+                    "pushInstructionEvent",
+                    Mockito.anyString(),
+                    Mockito.anyMap());
+    PowerMockito.doNothing()
+            .when(KafkaClient.class, "send", Mockito.anyString(), Mockito.anyString());
+    String orgId = ((List<String>) courseBatch.get(JsonKey.COURSE_CREATED_FOR)).get(0);
+    when(group.getUserOrgMockerService().getUsersByIds(Mockito.anyList(), Mockito.anyString()))
+        .then(
+            new Answer<List<Map<String, Object>>>() {
+              @Override
+              public List<Map<String, Object>> answer(InvocationOnMock invocation)
+                  throws Throwable {
+                List<String> userList = (List<String>) invocation.getArguments()[0];
+                return CustomObjectBuilder.getRandomUsersWithIds(userList, orgId).get();
+              }
+            });
+    when(group.getUserOrgMockerService().getUserById(Mockito.anyString(), Mockito.anyString()))
+        .then(
+            new Answer<Map<String, Object>>() {
+
+              @Override
+              public Map<String, Object> answer(InvocationOnMock invocation) throws Throwable {
+                String userId = (String) invocation.getArguments()[0];
+                return CustomObjectBuilder.getRandomUsersWithIds(Arrays.asList(userId), orgId)
+                    .get()
+                    .get(0);
+              }
+            });
+    PowerMockito.mockStatic(ContentUtil.class);
+    mockCourseEnrollmentActor();
+
+    Request req = new Request();
+    req.setOperation("createBatch");
+    req.setRequest(courseBatch);
+    Response response = executeInTenSeconds(req, Response.class);
+    Assert.assertNotNull(response.get(JsonKey.BATCH_ID));
+
+    // Give a second, unintended create run time to happen, then check it did not.
+    Mockito.verify(group.getCassandraMockerService(), Mockito.after(2000).times(1))
+        .insertRecord(Mockito.any(), Mockito.anyString(), Mockito.anyString(), Mockito.anyMap());
+  }
+
   private void mockCourseEnrollmentActor(){
     Map<String, Object> courseMap = new HashMap<String, Object>() {{
       put("content", new HashMap<String, Object>() {{

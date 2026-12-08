@@ -82,6 +82,8 @@ public final class JsonKey {
   public static final String COURSE = "course";
   public static final String COURSE_ADDITIONAL_INFO = "courseAdditionalInfo";
   public static final String COURSE_BATCH_DB = "courseBatchDB";
+  public static final String ACTIVITY_BATCH_DB = "activityBatchDB";
+  public static final String ACTIVITY_ENROLMENTS_DB = "activity_enrolments";
   public static final String COURSE_CREATED_FOR = "createdFor";
   public static final String COURSE_ENROLL_DATE = "enrolledDate";
   public static final String COURSE_ID = "courseId";
@@ -534,6 +536,7 @@ public final class JsonKey {
   public static final String GROUP_ACTIVITY_DB = "groupActivityDB";
   public static final String ACTIVITYID = "activityId";
   public static final String ACTIVITYTYPE = "activityType";
+  public static final String PRIMARY_ACTIVITY_TYPES = "primary_activity_types";
   public static final String GROUP_SERVICE_API_BASE_URL ="sunbird_group_service_api_base_url";
   public static final String COLLECTION_ID = "collectionId";
   public static final String TRACKABLE_ENABLED = "trackable.enabled";
@@ -586,6 +589,7 @@ public final class JsonKey {
   //#Release-5.4.0 - LR-511
   public static final String SUNBIRD_KEYSPACE = "sunbird_userorg_keyspace";
   public static final String SUNBIRD_COURSE_KEYSPACE ="sunbird_course_keyspace";
+  public static final String SB_COLLECTION_TRACKING_KEYSPACE = "sb_collection_tracking_keyspace";
   public static final String DIALCODE_KEYSPACE = "dialcode_keyspace";
   public static final String REDIS_HOST_VALUE = "sunbird_redis_host";
   public static final String REDIS_PORT_VALUE = "sunbird_redis_port";
@@ -593,6 +597,7 @@ public final class JsonKey {
   public static final String SUNBIRD_REDIS_SCAN_INTERVAL = "sunbird_redis_scan_interval";
   public static final String ES_COURSE_INDEX = "es_course_index";
   public static final String ES_COURSE_BATCH_INDEX = "es_course_batch_index";
+  public static final String ES_ACTIVITY_BATCH_INDEX = "es_activity_batch_index";
   public static final String ES_USER_INDEX = "es_user_index";
   public static final String ES_ORGANISATION_INDEX = "es_organisation_index";
   public static final String ES_USER_COURSES_INDEX = "es_user_courses_index";

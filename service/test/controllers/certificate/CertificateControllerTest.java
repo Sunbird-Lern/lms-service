@@ -1,5 +1,7 @@
 package controllers.certificate;
 
+import static util.TestUtil.mapToJson;
+
 import actors.DummyActor;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -8,6 +10,7 @@ import controllers.BaseApplicationTest;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import org.junit.Assert;
@@ -38,6 +41,8 @@ public class CertificateControllerTest extends BaseApplicationTest {
   String CERTIFICATE = "certificate";
   String ISSUE_CERTIFICATE_URL = "/v1/course/batch/cert/issue";
   String ADD_CERTIFICATE_URL = "/v1/course/batch/cert/template/add";
+  String ACTIVITY_BATCH_CERT_URL = "/v1/activity/batch/cert/template/add";
+  String ACTIVITY_ID = "activityId";
   String DELETE_CERTIFICATE_URL = "/v1/course/batch/cert/template/remove";
   String TEST = "Test";
   ObjectMapper mapper = new ObjectMapper();
@@ -308,6 +313,159 @@ public class CertificateControllerTest extends BaseApplicationTest {
             .method("PATCH");
     Result result = Helpers.route(application, req);
     Assert.assertEquals(400, result.status());
+  }
+
+  @Test
+  public void addActivityBatchCertificateSuccess() {
+    setup(ACTOR_NAMES.ACTIVITY_BATCH_CERTIFICATE_ACTOR, DummyActor.class);
+    Result result =
+        Helpers.route(
+            application,
+            activityBatchCertRequest(
+                ACTIVITY_BATCH_CERT_URL, ACTIVITY_ID, BATCH_ID, validActivityBatchTemplate()));
+    Assert.assertEquals(200, result.status());
+  }
+
+  @Test
+  public void addActivityBatchCertificateWithSignatoriesSuccess() {
+    setup(ACTOR_NAMES.ACTIVITY_BATCH_CERTIFICATE_ACTOR, DummyActor.class);
+    Map<String, Object> template = validActivityBatchTemplate();
+    template.put(CourseJsonKey.SIGNATORY_LIST, Arrays.asList(signatory()));
+    template.put(CourseJsonKey.ISSUER, new HashMap<String, Object>());
+    Result result =
+        Helpers.route(
+            application,
+            activityBatchCertRequest(ACTIVITY_BATCH_CERT_URL, ACTIVITY_ID, BATCH_ID, template));
+    Assert.assertEquals(200, result.status());
+  }
+
+  @Test
+  public void addActivityBatchCertificateWithoutActivityIdTest() {
+    setup(ACTOR_NAMES.ACTIVITY_BATCH_CERTIFICATE_ACTOR, DummyActor.class);
+    Result result =
+        Helpers.route(
+            application,
+            activityBatchCertRequest(
+                ACTIVITY_BATCH_CERT_URL, null, BATCH_ID, validActivityBatchTemplate()));
+    Assert.assertEquals(400, result.status());
+  }
+
+  @Test
+  public void addActivityBatchCertificateWithoutBatchIdTest() {
+    setup(ACTOR_NAMES.ACTIVITY_BATCH_CERTIFICATE_ACTOR, DummyActor.class);
+    Result result =
+        Helpers.route(
+            application,
+            activityBatchCertRequest(
+                ACTIVITY_BATCH_CERT_URL, ACTIVITY_ID, null, validActivityBatchTemplate()));
+    Assert.assertEquals(400, result.status());
+  }
+
+  @Test
+  public void addActivityBatchCertificateWithoutTemplateTest() {
+    setup(ACTOR_NAMES.ACTIVITY_BATCH_CERTIFICATE_ACTOR, DummyActor.class);
+    Result result =
+        Helpers.route(
+            application,
+            activityBatchCertRequest(ACTIVITY_BATCH_CERT_URL, ACTIVITY_ID, BATCH_ID, null));
+    Assert.assertEquals(400, result.status());
+  }
+
+  @Test
+  public void addActivityBatchCertificateWhenTemplateIsNotAMapTest() {
+    setup(ACTOR_NAMES.ACTIVITY_BATCH_CERTIFICATE_ACTOR, DummyActor.class);
+    Result result =
+        Helpers.route(
+            application,
+            activityBatchCertRequest(ACTIVITY_BATCH_CERT_URL, ACTIVITY_ID, BATCH_ID, "template"));
+    Assert.assertEquals(400, result.status());
+  }
+
+  @Test
+  public void addActivityBatchCertificateWithoutIdentifierTest() {
+    setup(ACTOR_NAMES.ACTIVITY_BATCH_CERTIFICATE_ACTOR, DummyActor.class);
+    Map<String, Object> template = validActivityBatchTemplate();
+    template.remove(JsonKey.IDENTIFIER);
+    Result result =
+        Helpers.route(
+            application,
+            activityBatchCertRequest(ACTIVITY_BATCH_CERT_URL, ACTIVITY_ID, BATCH_ID, template));
+    Assert.assertEquals(400, result.status());
+  }
+
+  @Test
+  public void addActivityBatchCertificateWithoutCriteriaTest() {
+    setup(ACTOR_NAMES.ACTIVITY_BATCH_CERTIFICATE_ACTOR, DummyActor.class);
+    Map<String, Object> template = validActivityBatchTemplate();
+    template.remove(JsonKey.CRITERIA);
+    Result result =
+        Helpers.route(
+            application,
+            activityBatchCertRequest(ACTIVITY_BATCH_CERT_URL, ACTIVITY_ID, BATCH_ID, template));
+    Assert.assertEquals(400, result.status());
+  }
+
+  @Test
+  public void addActivityBatchCertificateWithIncompleteSignatoryTest() {
+    setup(ACTOR_NAMES.ACTIVITY_BATCH_CERTIFICATE_ACTOR, DummyActor.class);
+    Map<String, Object> template = validActivityBatchTemplate();
+    Map<String, Object> signatory = signatory();
+    signatory.remove("designation");
+    template.put(CourseJsonKey.SIGNATORY_LIST, Arrays.asList(signatory));
+    Result result =
+        Helpers.route(
+            application,
+            activityBatchCertRequest(ACTIVITY_BATCH_CERT_URL, ACTIVITY_ID, BATCH_ID, template));
+    Assert.assertEquals(400, result.status());
+  }
+
+  @Test
+  public void addActivityBatchCertificateWithoutBatchObjectTest() {
+    setup(ACTOR_NAMES.ACTIVITY_BATCH_CERTIFICATE_ACTOR, DummyActor.class);
+    Map<String, Object> requestMap = new HashMap<>();
+    requestMap.put(JsonKey.REQUEST, new HashMap<>());
+    Http.RequestBuilder req =
+        new Http.RequestBuilder()
+            .uri(ACTIVITY_BATCH_CERT_URL)
+            .bodyJson(Json.parse(mapToJson(requestMap)))
+            .method("PATCH");
+    Result result = Helpers.route(application, req);
+    Assert.assertEquals(400, result.status());
+  }
+
+  private Http.RequestBuilder activityBatchCertRequest(
+      String uri, String activityId, String batchId, Object template) {
+    Map<String, Object> batch = new HashMap<>();
+    if (activityId != null) batch.put(JsonKey.ACTIVITYID, activityId);
+    if (batchId != null) batch.put(JsonKey.BATCH_ID, batchId);
+    if (template != null) batch.put(CourseJsonKey.TEMPLATE, template);
+    Map<String, Object> requestMap = new HashMap<>();
+    requestMap.put(JsonKey.REQUEST, Collections.singletonMap(JsonKey.BATCH, batch));
+    return new Http.RequestBuilder()
+        .uri(uri)
+        .bodyJson(Json.parse(mapToJson(requestMap)))
+        .method("PATCH");
+  }
+
+  private Map<String, Object> validActivityBatchTemplate() {
+    Map<String, Object> statusMap = new HashMap<>();
+    statusMap.put(JsonKey.STATUS, 2);
+    Map<String, Object> criteria = new HashMap<>();
+    criteria.put(CourseJsonKey.ENROLLMENT, statusMap);
+    Map<String, Object> template = new HashMap<>();
+    template.put(JsonKey.IDENTIFIER, TEMPLATE_ID);
+    template.put(JsonKey.NAME, CERTIFICATE_NAME);
+    template.put(JsonKey.CRITERIA, criteria);
+    return template;
+  }
+
+  private Map<String, Object> signatory() {
+    Map<String, Object> signatory = new HashMap<>();
+    signatory.put("name", "signatory");
+    signatory.put("id", "signatoryId");
+    signatory.put("designation", "designation");
+    signatory.put("image", "image");
+    return signatory;
   }
 
   private JsonNode getAddCertificateRequest(

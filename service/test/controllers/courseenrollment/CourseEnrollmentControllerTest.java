@@ -42,6 +42,7 @@ public class CourseEnrollmentControllerTest extends BaseApplicationTest {
   String GET_ENROLLED_COURSES_URL = "/v1/user/courses/list/"+USER_ID;
   String GET_ENROLLED_COURSE_URL_V2 = "/v2/user/courses/list";
   String GET_ENROLLED_COURSE_URL_CACHE = "/v1/user/courses/list/" + USER_ID + "?cache=false";
+  String BULK_ENROLL_URL = "/private/v1/course/enroll";
   String ADMIN_ENROLL_BATCH_URL = "/v1/course/admin/enroll";
   String ADMIN_UENROLL_BATCH_URL = "/v1/course/admin/unenroll";
   String ADMIN_GET_ENROLLED_COURSE_URL_V2 = "/v2/user/courses/admin/list";
@@ -175,6 +176,104 @@ public class CourseEnrollmentControllerTest extends BaseApplicationTest {
                     .method("GET");
     Result result = Helpers.route(application, req);
     Assert.assertEquals( 200, result.status());
+  }
+
+  @Test
+  public void testBulkEnrollCourseSuccess() {
+    Http.RequestBuilder req =
+            new Http.RequestBuilder()
+                    .uri(BULK_ENROLL_URL)
+                    .bodyJson(createBulkEnrollmentRequest(JsonKey.COURSE_ID, COURSE_ID, BATCH_ID, Arrays.asList(USER_ID, "userId2")))
+                    .method("POST");
+    Result result = Helpers.route(application, req);
+    Assert.assertEquals(200, result.status());
+  }
+
+  @Test
+  public void testBulkEnrollCourseSuccessWithCollectionId() {
+    Http.RequestBuilder req =
+            new Http.RequestBuilder()
+                    .uri(BULK_ENROLL_URL)
+                    .bodyJson(createBulkEnrollmentRequest(JsonKey.COLLECTION_ID, COURSE_ID, BATCH_ID, Arrays.asList(USER_ID)))
+                    .method("POST");
+    Result result = Helpers.route(application, req);
+    Assert.assertEquals(200, result.status());
+  }
+
+  @Test
+  public void testBulkEnrollCourseFailureWithoutCourseId() {
+    Http.RequestBuilder req =
+            new Http.RequestBuilder()
+                    .uri(BULK_ENROLL_URL)
+                    .bodyJson(createBulkEnrollmentRequest(JsonKey.COURSE_ID, null, BATCH_ID, Arrays.asList(USER_ID)))
+                    .method("POST");
+    Result result = Helpers.route(application, req);
+    Assert.assertEquals(400, result.status());
+  }
+
+  @Test
+  public void testBulkEnrollCourseFailureWithoutBatchId() {
+    Http.RequestBuilder req =
+            new Http.RequestBuilder()
+                    .uri(BULK_ENROLL_URL)
+                    .bodyJson(createBulkEnrollmentRequest(JsonKey.COURSE_ID, COURSE_ID, null, Arrays.asList(USER_ID)))
+                    .method("POST");
+    Result result = Helpers.route(application, req);
+    Assert.assertEquals(400, result.status());
+  }
+
+  @Test
+  public void testBulkEnrollCourseFailureWithoutUserIds() {
+    Http.RequestBuilder req =
+            new Http.RequestBuilder()
+                    .uri(BULK_ENROLL_URL)
+                    .bodyJson(createBulkEnrollmentRequest(JsonKey.COURSE_ID, COURSE_ID, BATCH_ID, null))
+                    .method("POST");
+    Result result = Helpers.route(application, req);
+    Assert.assertEquals(400, result.status());
+  }
+
+  @Test
+  public void testBulkEnrollCourseFailureWhenUserIdsIsNotAList() {
+    Http.RequestBuilder req =
+            new Http.RequestBuilder()
+                    .uri(BULK_ENROLL_URL)
+                    .bodyJson(createBulkEnrollmentRequest(JsonKey.COURSE_ID, COURSE_ID, BATCH_ID, USER_ID))
+                    .method("POST");
+    Result result = Helpers.route(application, req);
+    Assert.assertEquals(400, result.status());
+  }
+
+  @Test
+  public void testBulkEnrollCourseFailureWhenUserIdsIsEmpty() {
+    Http.RequestBuilder req =
+            new Http.RequestBuilder()
+                    .uri(BULK_ENROLL_URL)
+                    .bodyJson(createBulkEnrollmentRequest(JsonKey.COURSE_ID, COURSE_ID, BATCH_ID, Arrays.asList()))
+                    .method("POST");
+    Result result = Helpers.route(application, req);
+    Assert.assertEquals(400, result.status());
+  }
+
+  @Test
+  public void testBulkEnrollCourseFailureWhenUserIdIsNotString() {
+    Http.RequestBuilder req =
+            new Http.RequestBuilder()
+                    .uri(BULK_ENROLL_URL)
+                    .bodyJson(createBulkEnrollmentRequest(JsonKey.COURSE_ID, COURSE_ID, BATCH_ID, Arrays.asList(USER_ID, 123)))
+                    .method("POST");
+    Result result = Helpers.route(application, req);
+    Assert.assertEquals(400, result.status());
+  }
+
+  private JsonNode createBulkEnrollmentRequest(String courseKey, String courseId, String batchId, Object userIds) {
+    Map<String, Object> innerMap = new HashMap<>();
+    if (courseId != null) innerMap.put(courseKey, courseId);
+    if (batchId != null) innerMap.put(JsonKey.BATCH_ID, batchId);
+    if (userIds != null) innerMap.put("userIds", userIds);
+    Map<String, Object> requestMap = new HashMap<>();
+    requestMap.put(JsonKey.REQUEST, innerMap);
+    return Json.parse(mapToJson(requestMap));
   }
 
   private JsonNode createCourseEnrollmentRequest(

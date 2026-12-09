@@ -493,8 +493,188 @@ paths:
       deprecated: false
       security:
         - bearer: []
+  /private/v1/course/enroll:
+    post:
+      tags:
+        - Course Enrolment APIs
+      summary: Bulk course enrol
+      description: >+
+        Private API that enrols a list of users into one course batch in a single call. It is used by the CF batch manager job.
+
+        Backend route: /private/v1/course/enroll
+
+
+        - `courseId` (or `collectionId`), `batchId` and `userIds` are mandatory. `userIds` must be a non-empty list of non-empty strings.
+
+        - Each user is processed on its own. Users that cannot be enrolled are returned in `failed` with the reason, and the others are returned in `enrolled`.
+
+      operationId: CourseBulkEnrol
+      parameters:
+        - name: Authorization
+          in: header
+          description: To make use of the API, you require authorization. Raise a request to the administrator for the use of the API. You will receive the authorization key. Specify the key received, here.
+          required: true
+          style: simple
+          schema:
+            type: string
+            example: '{{api-key}}'
+      requestBody:
+        description: ''
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/courseenrolmentapiBulkEnrolRequest'
+            example:
+              request:
+                courseId: '{{course-id}}'
+                batchId: '{{batch-id}}'
+                userIds:
+                  - '{{user-id-1}}'
+                  - '{{user-id-2}}'
+        required: true
+      responses:
+        200:
+          description: 'SUCCESS. The "Bulk Course Enrol" operation was processed. Check `enrolled` and `failed` for each user.'
+          headers: {}
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/courseenrolmentapiBulkEnrolResponse'
+              example:
+                id: api.course.enroll
+                ver: v1
+                ts: 2026-11-12 10:40:00:000+0000
+                params:
+                  resmsgid:
+                  msgid: 0c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f
+                  err:
+                  status: success
+                  errmsg:
+                responseCode: OK
+                result:
+                  result:
+                    enrolled:
+                      - '{{user-id-2}}'
+                    failed:
+                      '{{user-id-1}}': User is already enrolled in this batch
+        400:
+          description: Bad Request. Returned when `courseId`, `batchId` or `userIds` is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/courseenrolmentapiBulkEnrolErrorResponse'
+              example:
+                id: api.course.enroll
+                ver: v1
+                ts: 2026-11-12 10:40:00:000+0000
+                params:
+                  resmsgid:
+                  msgid:
+                  err: MANDATORY_PARAMETER_MISSING
+                  status: MANDATORY_PARAMETER_MISSING
+                  errmsg: Mandatory parameter userIds is missing
+                responseCode: CLIENT_ERROR
+                result: {}
+        500:
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/courseenrolmentapiUserEnrolmentList-500InternalServerError'
+              example:
+                id: api.course.enroll
+                ver: v1
+                ts: 2026-11-12 10:40:00:000+0000
+                params:
+                  resmsgid:
+                  msgid:
+                  err: INTERNAL_ERROR
+                  status: SERVER_ERROR
+                  errmsg: Process failed,please try again later.
+                responseCode: SERVER_ERROR
+                result: {}
+      deprecated: false
+      security:
+        - bearer: []
 components:
   schemas:
+    courseenrolmentapiBulkEnrolRequest:
+      title: BulkEnrolRequest
+      required:
+        - request
+      type: object
+      properties:
+        request:
+          type: object
+          required:
+            - courseId
+            - batchId
+            - userIds
+          properties:
+            courseId:
+              type: string
+              description: 'Identifier of the course. `collectionId` is accepted in its place.'
+            batchId:
+              type: string
+              description: 'The identifier of the batch to which the users are enrolled.'
+            userIds:
+              type: array
+              description: 'Users to enrol. Must be a non-empty list of non-empty strings.'
+              items:
+                type: string
+      example:
+        request:
+          courseId: '{{course-id}}'
+          batchId: '{{batch-id}}'
+          userIds:
+            - '{{user-id-1}}'
+            - '{{user-id-2}}'
+    courseenrolmentapiBulkEnrolResponse:
+      title: BulkEnrolResponse
+      type: object
+      properties:
+        id:
+          type: string
+        ver:
+          type: string
+        ts:
+          type: string
+        params:
+          type: object
+        responseCode:
+          type: string
+        result:
+          type: object
+          properties:
+            result:
+              type: object
+              description: 'Per-user outcome of the bulk enrol. The result is nested one level down under `result.result`.'
+              properties:
+                enrolled:
+                  type: array
+                  items:
+                    type: string
+                failed:
+                  type: object
+                  description: 'Map of userId to the reason the user was not enrolled'
+                  additionalProperties:
+                    type: string
+    courseenrolmentapiBulkEnrolErrorResponse:
+      title: BulkEnrolErrorResponse
+      type: object
+      properties:
+        id:
+          type: string
+        ver:
+          type: string
+        ts:
+          type: string
+        params:
+          type: object
+        responseCode:
+          type: string
+        result:
+          type: object
     courseenrolmentapiCourseEnrolRequest:
       title: CourseEnrolRequest
       required:

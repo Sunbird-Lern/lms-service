@@ -152,6 +152,53 @@ class CourseEnrolmentTest extends FlatSpec with Matchers with MockFactory {
     }
 
 
+    "bulkEnrol" should "enrol every user and report them as enrolled" in {
+        val courseBatch = validCourseBatch()
+        courseBatch.setEnrollmentType("invite-only")
+        (courseDao.readById(_: String, _: String, _: RequestContext)).expects(*,*,*).returns(courseBatch)
+        (userDao.read(_: RequestContext, _: String,_: String,_: String)).expects(*,*,*,*).returns(null).twice()
+        (userDao.insertV2(_: RequestContext, _: java.util.Map[String, AnyRef])).expects(*, *).twice()
+        (cacheUtil.delete(_: String)).expects(*).twice()
+        val response = callActor(getBulkEnrolRequest(java.util.Arrays.asList("user1", "user2")), Props(new CourseEnrolmentActor(null)(cacheUtil).setDao(courseDao, userDao, groupDao)))
+        val result = response.get("result").asInstanceOf[java.util.Map[String, AnyRef]]
+        assert(2 == result.get("enrolled").asInstanceOf[java.util.List[String]].size)
+        assert(result.get("failed").asInstanceOf[java.util.Map[String, String]].isEmpty)
+    }
+
+    "bulkEnrol with an already enrolled user" should "report that user as failed and enrol the rest" in {
+        val courseBatch = validCourseBatch()
+        courseBatch.setEnrollmentType("invite-only")
+        val activeUser = validUserCourse()
+        activeUser.setActive(true)
+        (courseDao.readById(_: String, _: String, _: RequestContext)).expects(*,*,*).returns(courseBatch)
+        (userDao.read(_: RequestContext, _: String, _: String, _: String)).expects(*, "user1", *, *).returns(activeUser)
+        (userDao.read(_: RequestContext, _: String, _: String, _: String)).expects(*, "user2", *, *).returns(null)
+        (userDao.insertV2(_: RequestContext, _: java.util.Map[String, AnyRef])).expects(*, *).once()
+        (cacheUtil.delete(_: String)).expects(*).once()
+        val response = callActor(getBulkEnrolRequest(java.util.Arrays.asList("user1", "user2")), Props(new CourseEnrolmentActor(null)(cacheUtil).setDao(courseDao, userDao, groupDao)))
+        val result = response.get("result").asInstanceOf[java.util.Map[String, AnyRef]]
+        assert(java.util.Arrays.asList("user2") == result.get("enrolled"))
+        assert(result.get("failed").asInstanceOf[java.util.Map[String, String]].containsKey("user1"))
+    }
+
+    "bulkEnrol on an invalid batch" should "report every user as failed" in {
+        (courseDao.readById(_: String, _: String, _: RequestContext)).expects(*,*,*).returns(null)
+        (userDao.read(_: RequestContext, _: String,_: String,_: String)).expects(*,*,*,*).returns(null)
+        val response = callActor(getBulkEnrolRequest(java.util.Arrays.asList("user1")), Props(new CourseEnrolmentActor(null)(cacheUtil).setDao(courseDao, userDao, groupDao)))
+        val result = response.get("result").asInstanceOf[java.util.Map[String, AnyRef]]
+        assert(result.get("failed").asInstanceOf[java.util.Map[String, String]].containsKey("user1"))
+        assert(result.get("enrolled").asInstanceOf[java.util.List[String]].isEmpty)
+    }
+
+    def getBulkEnrolRequest(userIds: java.util.List[String]): Request = {
+        val request = new Request
+        request.setOperation("bulkEnrol")
+        request.put("courseId", "do_123")
+        request.put("batchId", "0123")
+        request.put("userIds", userIds)
+        request
+    }
+
     "listEnrol" should "return success on listing" in {
         val userCourse = validUserCourse()
         userCourse.setActive(true)

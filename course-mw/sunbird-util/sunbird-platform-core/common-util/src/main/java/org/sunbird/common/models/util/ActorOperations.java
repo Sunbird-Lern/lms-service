@@ -7,6 +7,10 @@ package org.sunbird.common.models.util;
  * @author Manzarul
  */
 public enum ActorOperations {
+  ENROLL_ACTIVITY("activityEnroll"),
+  UNENROLL_ACTIVITY("activityUnenroll"),
+  LIST_USER_ACTIVITY_ENROLLMENTS("listUserActivityEnrollments"),
+  LIST_ACTIVITY_ENROLLMENTS("listActivityEnrollments"),
   ENROLL_COURSE("enrollCourse"),
   UNENROLL_COURSE("unenrollCourse"),
   GET_COURSE("getCourse"),
@@ -58,11 +62,13 @@ public enum ActorOperations {
   ASSIGN_ROLES("assignRoles"),
   UNBLOCK_USER("unblockUser"),
   CREATE_BATCH("createBatch"),
+  PRIVATE_CREATE_BATCH("privateCreateBatch"),
   UPDATE_BATCH("updateBatch"),
   REMOVE_BATCH("removeBatch"),
   ADD_USER_TO_BATCH("addUserBatch"),
   REMOVE_USER_FROM_BATCH("removeUserFromBatch"),
   GET_BATCH("getBatch"),
+  GET_ACTIVITY_BATCHES("getActivityBatches"),
   INSERT_COURSE_BATCH_ES("insertCourseBatchToEs"),
   UPDATE_COURSE_BATCH_ES("updateCourseBatchToEs"),
   GET_BULK_OP_STATUS("getBulkOpStatus"),

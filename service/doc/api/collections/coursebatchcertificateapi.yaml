@@ -314,8 +314,181 @@ paths:
       security:
       - bearer: []
       - userToken: []
+  /v1/activity/batch/cert/template/add:
+    patch:
+      tags:
+      - Certificate Template Api
+      summary: Add certificate template to an activity batch
+      description: |-
+        This API attaches a certificate template to an activity batch (for example, a Competency Framework batch).
+           - The template is stored in the `cert_templates` map of the `batches` table in the `sb_collection_tracking` keyspace.
+           - `batch.activityId`, `batch.batchId` and `batch.template.identifier` are mandatory
+           - `batch.template.criteria` is mandatory and must contain `enrollment` or `assessment`
+           - `issuer` must be an object, `signatoryList` must be a list whose items have `name`, `id`, `designation` and `image`
+           - If the template has `previewUrl` and no `url`, the `previewUrl` is copied to `url`
+           - Backend route: /v1/activity/batch/cert/template/add
+      operationId: AddActivityBatchCertificateTemplate
+      parameters:
+      - name: Content-Type
+        in: header
+        description: The Content Type entity is the media type of the resource. Possible media types can be Application/json
+        required: true
+        schema:
+          type: string
+      - name: x-authenticated-user-token
+        in: header
+        description: The access token of the registered user sending the given API request. This is an alphanumeric string.
+        required: true
+        schema:
+          type: string
+      - name: Authorization
+        in: header
+        description: To make use of the API, you require authorization. Raise a request to the administrator for the use of the API. You will receive the authorization key. Specify the key received here.
+        required: true
+        schema:
+          type: string
+      requestBody:
+        description: ''
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/coursebatchcertificateapiAddActivityBatchCertificateRequest'
+            example:
+              request:
+                batch:
+                  activityId: '{{activity-id}}'
+                  batchId: '{{batch-id}}'
+                  template:
+                    identifier: '{{template-id}}'
+                    name: CF completion certificate
+                    previewUrl: https://example.com/templates/cf-certificate.svg
+                    criteria:
+                      enrollment:
+                        status: 2
+                    issuer:
+                      name: Issuer name
+                      url: https://example.com
+                    signatoryList:
+                    - name: Signatory name
+                      id: signatory-id
+                      designation: Director
+                      image: https://example.com/signatory.png
+        required: true
+      responses:
+        200:
+          description: 'SUCCESS. The "Add activity batch certificate template" operation was successful!'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/coursebatchcertificateapiSuccessResponse'
+              example:
+                id: api.activity.batch.cert.template.add
+                ver: v1
+                ts: 2026-11-12 10:45:00:000+0000
+                params:
+                  resmsgid:
+                  msgid: 6d7e8f9a-0b1c-4d2e-9f3a-4b5c6d7e8f9a
+                  err:
+                  status: success
+                  errmsg:
+                responseCode: OK
+                result:
+                  response: SUCCESS
+                  batchId: '{{batch-id}}'
+                  activityId: '{{activity-id}}'
+        400:
+          description: Bad Request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/coursebatchcertificateapiAddCertificateTemplateErrorResponse'
+              example:
+                id: api.activity.batch.cert.template.add
+                ver: v1
+                ts: 2026-11-12 10:45:00:000+0000
+                params:
+                  resmsgid:
+                  msgid:
+                  err: MANDATORY_PARAMETER_MISSING
+                  status: MANDATORY_PARAMETER_MISSING
+                  errmsg: Mandatory parameter identifier is missing
+                responseCode: CLIENT_ERROR
+                result: {}
+        500:
+          description: Internal Server Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/coursebatchcertificateapiAddCertificateTemplateErrorResponse'
+              example:
+                id: api.activity.batch.cert.template.add
+                ver: v1
+                ts: 2026-11-12 10:45:00:000+0000
+                params:
+                  resmsgid:
+                  msgid:
+                  err: INTERNAL_ERROR
+                  status: SERVER_ERROR
+                  errmsg: Process failed,please try again later.
+                responseCode: SERVER_ERROR
+                result: {}
+      deprecated: false
+      security:
+      - bearer: []
 components:
   schemas:
+    coursebatchcertificateapiAddActivityBatchCertificateRequest:
+      title: Add activity batch certificate request
+      required:
+      - request
+      type: object
+      properties:
+        request:
+          type: object
+          required:
+          - batch
+          properties:
+            batch:
+              type: object
+              required:
+              - activityId
+              - batchId
+              - template
+              properties:
+                activityId:
+                  type: string
+                  description: The activity identifier
+                batchId:
+                  type: string
+                  description: The activity batch identifier
+                template:
+                  type: object
+                  required:
+                  - identifier
+                  - criteria
+                  properties:
+                    identifier:
+                      type: string
+                      description: Identifier of the certificate template
+                    name:
+                      type: string
+                    previewUrl:
+                      type: string
+                      description: Preview URL of the template. Copied to url when url is absent.
+                    criteria:
+                      type: object
+                      description: Must contain enrollment or assessment
+                    issuer:
+                      type: object
+                    signatoryList:
+                      type: array
+                      items:
+                        type: object
+                        required:
+                        - name
+                        - id
+                        - designation
+                        - image
     coursebatchcertificateapi500ServerError:
       title: 500ServerError
       required:

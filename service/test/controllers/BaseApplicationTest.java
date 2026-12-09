@@ -5,6 +5,7 @@ import play.inject.Bindings;
 import java.io.File;
 import java.util.List;
 import modules.StartModule;
+import org.junit.After;
 import org.junit.runner.RunWith;
 import org.mockito.Mockito;
 import org.powermock.api.mockito.PowerMockito;
@@ -26,7 +27,17 @@ import util.RequestInterceptor;
 public abstract class BaseApplicationTest {
   public Application application;
 
+  // Stop the previous app so repeated setup() calls don't leak Akka/Play threads.
+  @After
+  public void stopApplication() {
+    if (application != null) {
+      Helpers.stop(application);
+      application = null;
+    }
+  }
+
   public <T> void setup(ACTOR_NAMES actor, Class actorClass) {
+    stopApplication();
     application =
         new GuiceApplicationBuilder()
             .in(new File("path/to/app"))
@@ -43,6 +54,7 @@ public abstract class BaseApplicationTest {
   }
 
   public <T> void setup(List<ACTOR_NAMES> actors, Class actorClass) {
+    stopApplication();
     GuiceApplicationBuilder applicationBuilder =
         new GuiceApplicationBuilder()
             .in(new File("path/to/app"))
